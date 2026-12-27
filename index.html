@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101923"><title>Foundry Mobile 0.2</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} :root{color-scheme:dark;--bg:#101923;--panel:#182632;--line:#354b5b;--ink:#e9f1f7;--muted:#9eb3c0;--accent:#a3e3d1}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;letter-spacing:-.5px}header small{display:block;color:var(--muted);font-size:12px}
+main{width:min(660px,100%);margin:0 auto;padding:16px;flex:1} .connect{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+h2{margin:0 0 10px;font-size:19px}p{margin:10px 0;color:var(--muted)}
+label{display:block;margin-top:18px;font-size:13px;font-weight:600}textarea,input{width:100%;margin-top:6px;padding:10px;color:var(--ink);background:#0f1a23;border:1px solid #506679;border-radius:9px;font:14px/1.3 system-ui}
+textarea{resize:vertical;overflow-wrap:anywhere;min-height:66px}
+button{border:1px solid #496276;color:var(--ink);border-radius:10px;padding:10px 12px;background:#283e4e;font:600 14px system-ui;min-height:44px;touch-action:manipulation}
+button:disabled{opacity:.38}button:active:not(:disabled){background:#476f7d}
+.primary{background:var(--accent);color:#102a26;border-color:var(--accent);width:100%;margin-top:10px}
+.copy{margin:8px 0 0}details{margin-top:14px;color:var(--muted);font-size:13px}
+#status{padding:12px 16px;border-top:1px solid var(--line);margin:0;color:var(--accent);font-size:13px;min-height:44px}
+.game{display:flex;flex-direction:column;gap:10px;padding:8px;max-width:900px;width:100%;margin:0 auto;flex:1}
+.video-box{position:relative;background:#070d11;flex:1;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+video{width:100%;max-height:56dvh;display:block;object-fit:contain}
+.gamebar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 4px}.gamebar small{display:block;color:var(--muted)}
+.controls{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center}.tools{display:grid;grid-template-columns:1fr 46px 46px;gap:6px}.tools button:first-child{grid-column:1/-1}
+.dpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,36px);gap:3px}.dpad button{min-height:34px;padding:0;font-size:23px}.dpad button:nth-child(1){grid-column:2;grid-row:1}.dpad button:nth-child(2){grid-column:1;grid-row:2}.dpad button:nth-child(3){grid-column:3;grid-row:2}.dpad button:nth-child(4){grid-column:2;grid-row:3}
+.dice{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dice button{padding:4px;min-width:0}.dice button[data-roll="20"]{border-color:var(--accent);color:var(--accent)}
+#last{font-size:15px;font-weight:650;color:var(--accent)}footer{padding:0 8px env(safe-area-inset-bottom,0)}
+@media(orientation:landscape) and (max-height:650px){header{padding:6px 12px}.game{display:grid;grid-template-columns:minmax(0,1fr) 230px;grid-template-rows:auto 1fr auto;max-width:none}.gamebar{grid-column:1/-1}.video-box{grid-row:2/4}.controls{grid-template-columns:1fr}.dpad{justify-self:center;width:130px}.dice{grid-template-columns:repeat(4,1fr)}video{max-height:70dvh}#status{padding:5px;min-height:0}}
+</style></head>
+<body>
+<header><div><h1>Foundry Mobile</h1><small>Segunda tela · v0.2</small></div><button id="stop" hidden>Desconectar</button></header>
+<main id="pair"><section class="connect"><h2>Conectar à sessão</h2><p>Peça ao anfitrião o código de convite gerado no Foundry.</p>
+<label for="offer">Código de convite</label><textarea id="offer" placeholder="Cole aqui o código FM2…" spellcheck="false"></textarea>
+<details><summary>Configuração de rede</summary><label for="stun">Servidor STUN (opcional)</label><input id="stun" value="stun:stun.l.google.com:19302"><p>Use o mesmo servidor configurado no computador. Ele pode receber seu endereço IP para estabelecer a conexão.</p></details>
+<button class="primary" id="answer-btn">Gerar resposta</button>
+<div id="answer-box" hidden><label for="answer">Envie esta resposta ao anfitrião</label><textarea id="answer" readonly></textarea><button class="copy" id="copy">Copiar resposta</button><p>Depois que o anfitrião colar a resposta e clicar em Conectar, a tela será aberta.</p></div>
+</section></main>
+<section id="game" class="game" hidden>
+  <div class="gamebar"><div><strong id="scene">Cena</strong><small id="token">Personagem</small></div><span id="last">Dados</span></div>
+  <div class="video-box"><video id="map" autoplay playsinline muted></video></div>
+  <div class="controls"><div class="tools"><button id="center">Centralizar personagem</button><button id="resume-video">Imagem</button><button data-zoom="-1" aria-label="Diminuir zoom">−</button><button data-zoom="1" aria-label="Aumentar zoom">+</button></div><div class="dpad" aria-label="Movimentar personagem"><button data-move="0,-1" aria-label="Cima">↑</button><button data-move="-1,0" aria-label="Esquerda">←</button><button data-move="1,0" aria-label="Direita">→</button><button data-move="0,1" aria-label="Baixo">↓</button></div></div>
+  <div class="dice"><button data-roll="4">d4</button><button data-roll="6">d6</button><button data-roll="8">d8</button><button data-roll="10">d10</button><button data-roll="12">d12</button><button data-roll="20">d20</button><button data-roll="100">d100</button></div>
+</section>
+<footer><p id="status" role="status" aria-live="polite">Aguardando convite.</p></footer>
+<script type="module">
+// SDP is exchanged privately by the two participants; no public signaling room.
+const DEFAULT_STUN = "stun:stun.l.google.com:19302";
+function makePeer(stun=DEFAULT_STUN) {
+  const urls = stun.trim();
+  return new RTCPeerConnection({iceServers: urls ? [{urls}] : []});
+}
+function encode(desc) {
+  if (!desc || !["offer","answer"].includes(desc.type)) throw Error("Descrição inválida.");
+  const json = JSON.stringify({v:2,type:desc.type,sdp:desc.sdp});
+  const bytes = new TextEncoder().encode(json);
+  let str = ""; for (const byte of bytes) str += String.fromCharCode(byte);
+  return "FM2."+btoa(str);
+}
+function decode(code, type) {
+  const s = code.trim().replace(/\s+/g,"");
+  if (!s.startsWith("FM2.") || s.length > 100000) throw Error("Código inválido.");
+  const raw = Uint8Array.from(atob(s.slice(4)),c=>c.charCodeAt(0));
+  const d = JSON.parse(new TextDecoder().decode(raw));
+  if (d.v !== 2 || d.type !== type || typeof d.sdp !== "string" || !d.sdp.startsWith("v=0")) throw Error("Tipo de código incorreto.");
+  return {type:d.type,sdp:d.sdp};
+}
+function waitIce(pc, timeout=18000) {
+  if (pc.iceGatheringState==="complete") return Promise.resolve(true);
+  return new Promise(resolve=>{
+    const end = (ok) => {clearTimeout(timer);pc.removeEventListener("icegatheringstatechange",change);resolve(ok);};
+    const change = ()=>{if(pc.iceGatheringState==="complete")end(true);};
+    const timer=setTimeout(()=>end(false),timeout);
+    pc.addEventListener("icegatheringstatechange",change);
+    change();
+  });
+}
+async function copyText(node) {
+  try { await navigator.clipboard.writeText(node.value); return true; }
+  catch {node.focus();node.select(); try{return document.execCommand("copy");}catch{return false;}}
+}
+
+let pc,channel,epoch=0,connected=false,state={};
+const $=id=>document.getElementById(id);
+const q=s=>document.querySelectorAll(s);
+const status=s=>$("status").textContent=s;
+function controls(){
+  q("[data-move]").forEach(b=>b.disabled=!connected||!state.canMove||state.busy);
+  q("[data-roll],[data-zoom],#center").forEach(b=>b.disabled=!connected||state.busy||(b.id==="center"&&!state.token));
+}
+function reset(clear=true){
+  epoch++;connected=false;state={};
+  if(channel){channel.onclose=null;channel.onmessage=null;try{channel.close()}catch{}}
+  if(pc){pc.onconnectionstatechange=null;try{pc.close()}catch{}}
+  pc=channel=null;$("map").srcObject=null;
+  $("game").hidden=true;$("pair").hidden=false;$("answer-box").hidden=true;$("stop").hidden=true;$("answer-btn").disabled=false;
+  if(clear){$("offer").value="";$("answer").value="";}
+  $("last").textContent="Dados";controls();
+}
+function bind(ch){
+  if(ch.label!=="foundry-mobile-v02"){ch.close();return;}
+  channel=ch;
+  ch.onopen=()=>{
+    connected=true;$("pair").hidden=true;$("game").hidden=false;$("stop").hidden=false;controls();
+    $("map").play().catch(()=>status("Toque em Imagem para iniciar o vídeo."));
+    status("Conectado à sessão.");
+  };
+  ch.onclose=()=>{reset(false);status("A conexão foi fechada. Peça novo convite.");};
+  ch.onmessage=e=>{
+    if(typeof e.data!=="string"||e.data.length>4000)return;
+    let m;try{m=JSON.parse(e.data)}catch{return;}if(!m)return;
+    if(m.type==="state"){
+      state=m;$("scene").textContent=m.scene||"Cena";$("token").textContent=(m.token||"Sem personagem")+(m.paused?" · Pausado":"");controls();
+    }else if(m.type==="roll"){
+      if([4,6,8,10,12,20,100].includes(m.sides)&&Number.isFinite(m.total))$("last").textContent="d"+m.sides+": "+m.total;
+      status(String(m.message||"Rolagem enviada."));
+    }else if(m.type==="notice"){status(String(m.message||""));}
+  };
+}
+async function answer(){
+  let offer;try{offer=decode($("offer").value,"offer");}catch(e){status("Convite inválido: "+e.message);return;}
+  reset(false);const id=epoch;$("answer-btn").disabled=true;$("stop").hidden=false;status("Preparando resposta…");
+  try{
+    if(typeof RTCPeerConnection==="undefined")throw Error("Navegador sem WebRTC. Abra no Chrome pelo HTTPS.");
+    pc=makePeer($("stun").value);
+    pc.ondatachannel=e=>bind(e.channel);
+    pc.ontrack=e=>{if(e.track.kind==="video"){$("map").srcObject=e.streams[0]||new MediaStream([e.track]);$("map").play().catch(()=>{});}};
+    pc.onconnectionstatechange=()=>{
+      const s=pc?.connectionState;
+      if(s==="failed"){status("A conexão direta falhou. Pode ser necessário um servidor TURN.");$("answer-btn").disabled=false;}
+      else if(s==="disconnected")status("Conexão interrompida. Aguarde ou reconecte.");
+    };
+    await pc.setRemoteDescription(offer);
+    if(id!==epoch)return;
+    await pc.setLocalDescription(await pc.createAnswer());
+    if(id!==epoch)return;
+    const complete=await waitIce(pc);
+    if(id!==epoch)return;
+    $("answer").value=encode(pc.localDescription);$("answer-box").hidden=false;
+    status(complete?"Envie a resposta ao anfitrião e aguarde.":"Resposta parcial. Se falhar, reinicie e verifique a rede.");
+  }catch(e){if(id===epoch){reset(false);status(e.message||"Não foi possível gerar a resposta.");}}
+}
+function send(cmd){
+  if(!connected||channel?.readyState!=="open"){status("Sem conexão.");return;}
+  try{channel.send(JSON.stringify(cmd));}catch{status("Falha ao enviar comando.");}
+}
+$("answer-btn").onclick=answer;$("copy").onclick=async()=>status(await copyText($("answer"))?"Resposta copiada.":"Selecione e copie manualmente.");
+$("stop").onclick=()=>{reset();status("Desconectado.");};
+$("center").onclick=()=>send({type:"center"});
+$("resume-video").onclick=()=>{$("map").play().then(()=>status("Imagem em reprodução.")).catch(()=>status("A imagem ainda não está disponível."));};
+q("[data-zoom]").forEach(b=>b.onclick=()=>send({type:"zoom",dir:Number(b.dataset.zoom)}));
+q("[data-move]").forEach(b=>b.onclick=()=>{const [dx,dy]=b.dataset.move.split(",").map(Number);send({type:"move",dx,dy});});
+q("[data-roll]").forEach(b=>b.onclick=()=>send({type:"roll",sides:Number(b.dataset.roll)}));
+window.addEventListener("pagehide",()=>reset());
+controls();
+
+</script></body></html>
